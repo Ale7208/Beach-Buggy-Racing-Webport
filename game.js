@@ -538,12 +538,20 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
   const dir = Module.uewSave;
   if (!dir) return;
   let busy = false;
+  let flushAgain = false;
   const flush = () => {
-    if (busy) return;
+    if (busy) {
+      flushAgain = true;
+      return;
+    }
     busy = true;
     FS.syncfs(false, e => {
       busy = false;
       if (e) err(`[save] ${e}`);
+      if (flushAgain) {
+        flushAgain = false;
+        flush();
+      }
     });
   };
   Module.preRun = [].concat(Module.preRun || []);
