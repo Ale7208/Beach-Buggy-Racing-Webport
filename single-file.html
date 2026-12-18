@@ -153,6 +153,71 @@
     if (loadPct) loadPct.textContent = p + "%";
     if (msg && loadSub) loadSub.textContent = msg;
   };
+  // Persistent offline cache for every jsDelivr game request (JS, WASM and data blocks).
+  const CDN_ROOT = "https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/";
+  const OFFLINE_CACHE = "bbr-single-file-v1";
+  const nativeFetch = window.fetch.bind(window);
+  let offlineCache = null;
+  let cacheAvailable = false;
+  const cacheReady = (async () => {
+    try {
+      if (!window.isSecureContext || !("caches" in window) || !/^https?:$/.test(location.protocol)) {
+        throw new Error("Persistent browser cache requires this page to be served over HTTPS or localhost.");
+      }
+      offlineCache = await caches.open(OFFLINE_CACHE);
+      cacheAvailable = true;
+      console.info("[offline] Persistent cache is ready.");
+    } catch (error) {
+      console.warn("[offline] Persistent cache unavailable:", error);
+      if (loadSub) loadSub.textContent = "OFFLINE CACHE UNAVAILABLE - OPEN THIS PAGE OVER HTTPS";
+    }
+  })();
+
+  window.fetch = async (input, init) => {
+    let request;
+    try { request = new Request(input, init); } catch (_) { return nativeFetch(input, init); }
+    if (!request.url.startsWith(CDN_ROOT) || request.method !== "GET") return nativeFetch(input, init);
+    await cacheReady;
+    if (!cacheAvailable) return nativeFetch(input, init);
+
+    const range = request.headers.get("range") || "";
+    const cacheUrl = new URL("/__bbr_offline_cache__/", location.origin);
+    cacheUrl.searchParams.set("url", request.url);
+    if (range) cacheUrl.searchParams.set("range", range);
+    const cacheKey = new Request(cacheUrl.href);
+
+    try {
+      const cached = await offlineCache.match(cacheKey);
+      if (cached) {
+        const headers = new Headers(cached.headers);
+        const originalStatus = Number(headers.get("X-BBR-Status") || 200);
+        const contentRange = headers.get("X-BBR-Content-Range");
+        headers.delete("X-BBR-Status");
+        headers.delete("X-BBR-Content-Range");
+        if (contentRange) headers.set("Content-Range", contentRange);
+        return new Response(cached.body, { status: originalStatus, headers });
+      }
+    } catch (error) {
+      console.warn("[offline] Cache read failed:", error);
+    }
+
+    const response = await nativeFetch(input, init);
+    if (response.ok && (response.status === 200 || response.status === 206)) {
+      // Cache a clone in the background so large WASM files can still stream into compilation.
+      response.clone().arrayBuffer().then(async body => {
+        const headers = new Headers(response.headers);
+        const originalStatus = response.status;
+        const contentRange = headers.get("Content-Range");
+        headers.delete("Content-Range");
+        headers.delete("Content-Length");
+        headers.set("X-BBR-Status", String(originalStatus));
+        if (contentRange) headers.set("X-BBR-Content-Range", contentRange);
+        await offlineCache.put(cacheKey, new Response(body, { status: 200, headers }));
+      }).catch(error => console.warn("[offline] Could not cache", request.url, error));
+    }
+    return response;
+  };
+
   const parts = ["https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.0","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.1","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.2","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.3","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.4","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.5","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.6","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.7","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.8","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.9","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.10","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.11","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.12"];
   var Module = {
     canvas: document.getElementById("canvas"),
@@ -212,16 +277,28 @@
   }
 </script>
 <script>
-  // Single-file launcher: the HTML is standalone, while game files are loaded from jsDelivr.
-  (() => {
-    const gameScript = document.createElement("script");
-    gameScript.src = "https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.js";
-    gameScript.crossOrigin = "anonymous";
-    gameScript.onerror = () => {
-      status.textContent = "Failed to download game.js from jsDelivr.";
-      setLoad(0, "CHECK YOUR INTERNET CONNECTION AND TRY AGAIN.");
-    };
-    document.body.appendChild(gameScript);
+  // Load game.js through the cache wrapper, then execute it from a Blob URL.
+  (async () => {
+    try {
+      await cacheReady;
+      setLoad(1, "CHECKING OFFLINE CACHE...");
+      const response = await fetch(CDN_ROOT + "assets/game.js");
+      if (!response.ok) throw new Error("HTTP " + response.status + " while loading game.js");
+      const source = await response.text();
+      const blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      const gameScript = document.createElement("script");
+      gameScript.src = blobUrl;
+      gameScript.onload = () => URL.revokeObjectURL(blobUrl);
+      gameScript.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        throw new Error("Could not execute cached game.js");
+      };
+      document.body.appendChild(gameScript);
+    } catch (error) {
+      status.textContent = "Failed to load game: " + error.message;
+      setLoad(0, "CONNECT ONCE TO DOWNLOAD THE GAME FILES.");
+      console.error(error);
+    }
   })();
 </script>
 </body>
