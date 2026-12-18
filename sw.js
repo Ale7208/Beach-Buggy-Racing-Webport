@@ -67,8 +67,8 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request);
     if (cached) {
-      // Return the local copy immediately and refresh it for the next visit.
-      event.waitUntil(fetchAndCache(request, cache).catch(() => {}));
+      // Packaged game assets are stable within this cache version. Do not redownload
+      // hundreds of megabytes in the background on every visit.
       return cached;
     }
     return fetchAndCache(request, cache);
