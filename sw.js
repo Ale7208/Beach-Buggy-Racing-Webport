@@ -1,4 +1,4 @@
-const CACHE_NAME = "bbr-assets-v2";
+const CACHE_NAME = "bbr-assets-v3";
 const CACHE_PREFIX = "bbr-assets-";
 
 self.addEventListener("install", event => {
@@ -23,7 +23,7 @@ function isCacheableAsset(request, url) {
   if (/\/(?:api|save|account|login|logout)(?:\/|$)/i.test(url.pathname)) return false;
 
   return /\.(?:js|mjs|wasm(?:\.\d+)?|bin|pak|dat|png|jpe?g|webp|dds|ktx2|json|woff2?)$/i.test(url.pathname)
-    || /\/(?:game|runtimes|data)\//i.test(url.pathname);
+    || /\/(?:game|runtimes|data|assets)\//i.test(url.pathname);
 }
 
 async function fetchAndCache(request, cache) {

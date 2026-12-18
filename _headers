@@ -4,9 +4,9 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-/game.wasm*
+/assets/game.wasm*
   Content-Type: application/wasm
 
-/data/*
+/assets/data/*
   Content-Type: application/octet-stream
   Cache-Control: public, max-age=3600, must-revalidate

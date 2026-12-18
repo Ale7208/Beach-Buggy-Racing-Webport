@@ -12,7 +12,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Beach Buggy Racing Webport</title>
 <link rel="canonical" href="https://bb-racing-webport.pages.dev/">
-<link rel="icon" href="./favicon.ico" type="image/x-icon">
+<link rel="icon" href="./assets/favicon.ico" type="image/x-icon">
 <link rel="shortcut icon" href="./favicon.ico" type="image/x-icon">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Beach Buggy Racing Webport">
@@ -20,8 +20,8 @@
 <meta property="og:description" content="Play Beach Buggy Racing directly in your browser with this web port.">
 <meta property="og:url" content="https://bb-racing-webport.pages.dev/">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://bb-racing-webport.pages.dev/favicon.ico">
-<meta property="og:image:secure_url" content="https://bb-racing-webport.pages.dev/favicon.ico">
+<meta property="og:image" content="https://bb-racing-webport.pages.dev/assets/favicon.ico">
+<meta property="og:image:secure_url" content="https://bb-racing-webport.pages.dev/assets/favicon.ico">
 <meta property="og:image:alt" content="Beach Buggy Racing Webport favicon">
 <style>
   :root { color-scheme: dark; }
@@ -153,11 +153,13 @@
     if (loadPct) loadPct.textContent = p + "%";
     if (msg && loadSub) loadSub.textContent = msg;
   };
-  const parts = ["game.wasm.0","game.wasm.1","game.wasm.2","game.wasm.3","game.wasm.4","game.wasm.5","game.wasm.6","game.wasm.7","game.wasm.8","game.wasm.9","game.wasm.10","game.wasm.11","game.wasm.12"];
+  const parts = ["assets/game.wasm.0","assets/game.wasm.1","assets/game.wasm.2","assets/game.wasm.3","assets/game.wasm.4","assets/game.wasm.5","assets/game.wasm.6","assets/game.wasm.7","assets/game.wasm.8","assets/game.wasm.9","assets/game.wasm.10","assets/game.wasm.11","assets/game.wasm.12"];
   var Module = {
     canvas: document.getElementById("canvas"),
     arguments: ["--root","/game","--save","/save","--exe","BeachBuggyRacing.exe","--image","image.bin"].concat(window.uewResArgs || [], new URLSearchParams(location.search).getAll("arg")),
     uewSave: "/save",
+    uewDataUrl: "assets/data/",
+    locateFile: path => "assets/" + path,
     uewSeed: {},
     uewAsyncShaders: true,
     uewDebugPanel: false,
@@ -227,7 +229,7 @@
       }
     }
     const gameScript = document.createElement("script");
-    gameScript.src = "game.js";
+    gameScript.src = "assets/game.js";
     document.body.appendChild(gameScript);
   })();
 </script>
