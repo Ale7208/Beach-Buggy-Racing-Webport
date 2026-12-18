@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Play Beach Buggy Racing directly in your browser with this web port.">
+<meta name="author" content="Ale7208">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1e1e1e">
+<meta name="application-name" content="Beach Buggy Racing Webport">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Beach Buggy Racing Webport</title>
+<link rel="canonical" href="https://bb-racing-webport.pages.dev/">
+<link rel="icon" href="https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/favicon.ico" type="image/x-icon">
+<link rel="shortcut icon" href="https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/favicon.ico" type="image/x-icon">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Beach Buggy Racing Webport">
+<meta property="og:title" content="Beach Buggy Racing Webport">
+<meta property="og:description" content="Play Beach Buggy Racing directly in your browser with this web port.">
+<meta property="og:url" content="https://bb-racing-webport.pages.dev/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/favicon.ico">
+<meta property="og:image:secure_url" content="https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/favicon.ico">
+<meta property="og:image:alt" content="Beach Buggy Racing Webport favicon">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; outline: none; }
+  #status { position: fixed; left: 16px; bottom: 12px; font: 13px system-ui, sans-serif; color: #9a9a9a; pointer-events: none; z-index: 20; }
+  #fps { position: fixed; left: 8px; top: 6px; font: 600 13px ui-monospace, Consolas, monospace; color: #e8e8e8; background: #000a;
+         padding: 2px 6px; border-radius: 4px; pointer-events: none; display: none; z-index: 30; }
+  #loading-screen {
+    position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center;
+    background: #101010;
+    font-family: Arial, Helvetica, sans-serif;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+  #loading-screen.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  .load-content {
+    width: min(420px, 82vw);
+    color: #fff;
+    text-align: center;
+  }
+  .load-title {
+    margin-bottom: 8px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .load-label {
+    margin-bottom: 18px;
+    color: #999;
+    font-size: 12px;
+  }
+  .load-bar-bg {
+    height: 4px;
+    overflow: hidden;
+    background: #383838;
+  }
+  .load-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: #eee;
+    transition: width 0.18s ease-out;
+  }
+  .load-sub {
+    margin-top: 10px;
+    color: #999;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720" tabindex="0"></canvas>
+<script>
+  // render size, read once by the game at start: "native" (--resolution native, or ?res=native) draws at the window's own
+  // pixel count instead of a fixed size the page scales up, so text and UI stay sharp; ?res=WxH picks a size
+  (() => {
+    const c = document.getElementById("canvas");
+    const want = new URLSearchParams(location.search).get("res") || "1280x720";
+    let w = 0, h = 0;
+    if (want === "native") {
+      // cap at 1x DPR and 1080p to keep WebGPU fast and avoid 30fps vsync drops
+      w = innerWidth || screen.availWidth || 1280; h = innerHeight || screen.availHeight || 720;
+      const s = Math.min(1, 1920 / w, 1080 / h);
+      w = Math.round(w * s); h = Math.round(h * s);
+    } else {
+      const m = /^(\d{3,5})x(\d{3,5})$/.exec(want);
+      if (m) { w = +m[1]; h = +m[2]; }
+    }
+    if (w >= 320 && h >= 200) {
+      // multiples of 8: Unreal Engine 3 rounds its depth buffer up to 8 pixels, and D3D11 draws to a smaller back
+      // buffer with it while WebGPU wants attachments of one size (at 1600x900 every frame failed: depth 1600x904)
+      w &= ~7; h &= ~7;
+      c.width = w; c.height = h;
+      // Unreal Engine 3 takes its render size from its settings files (Rocket League: 1280x720) unless the command line
+      // gives one
+      window.uewResArgs = [`-ResX=${w}`, `-ResY=${h}`];
+    }
+  })();
+</script>
+<div id="loading-screen">
+  <div class="load-content">
+    <div class="load-title">BEACH BUGGY RACING</div>
+    <div class="load-label">Loading game...</div>
+    <div class="load-bar-bg"><div class="load-bar-fill" id="load-bar"></div></div>
+    <div class="load-sub" id="load-sub">Downloading game files...</div>
+  </div>
+</div>
+<div id="status">Loading…</div>
+<div id="fps"></div>
+<script>
+  // frame counter: Ctrl+Shift+F toggles it (remembered), ?fps=1 or ?fps=0 in the address overrides
+  (() => {
+    const el = document.getElementById("fps");
+    let on = false;
+    try { const v = localStorage.getItem("uewFps"); if (v !== null) on = v === "1"; } catch (e) {}
+    const q = new URLSearchParams(location.search).get("fps");
+    if (q !== null) on = q !== "0";
+    const show = () => { el.style.display = on ? "block" : "none"; };
+    show();
+    addEventListener("keydown", e => {
+      if (e.ctrlKey && e.shiftKey && e.code === "KeyF") {
+        on = !on; show();
+        try { localStorage.setItem("uewFps", on ? "1" : "0"); } catch (err) {}
+        e.preventDefault(); e.stopImmediatePropagation();
+      }
+    }, true);
+    let last = performance.now(), frames = 0, worst = 0, prev = 0, prevT = last;
+    const tick = now => {
+      const n = (window.Module && Module.uewPresents) || 0;
+      if (n !== prev) { worst = Math.max(worst, now - prevT); prev = n; prevT = now; }
+      if (now - last >= 500) {
+        const fps = (n - frames) * 1000 / (now - last);
+        if (on) el.textContent = `${fps.toFixed(0)} FPS  ${fps ? (1000 / fps).toFixed(1) : "-"} ms  worst ${worst.toFixed(0)} ms`;
+        frames = n; last = now; worst = 0;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })();
+</script>
+<script>
+  const status = document.getElementById("status");
+  const loadScreen = document.getElementById("loading-screen");
+  const loadBar = document.getElementById("load-bar");
+  const loadPct = document.getElementById("load-pct");
+  const loadSub = document.getElementById("load-sub");
+  const setLoad = (pct, msg) => {
+    const p = Math.max(0, Math.min(100, Math.round(pct)));
+    if (loadBar) loadBar.style.width = p + "%";
+    if (loadPct) loadPct.textContent = p + "%";
+    if (msg && loadSub) loadSub.textContent = msg;
+  };
+  const parts = ["https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.0","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.1","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.2","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.3","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.4","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.5","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.6","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.7","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.8","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.9","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.10","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.11","https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.wasm.12"];
+  var Module = {
+    canvas: document.getElementById("canvas"),
+    arguments: ["--root","/game","--save","/save","--exe","BeachBuggyRacing.exe","--image","image.bin"].concat(window.uewResArgs || [], new URLSearchParams(location.search).getAll("arg")),
+    uewSave: "/save",
+    uewDataUrl: "https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/data/",
+    locateFile: path => "https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/" + path,
+    uewSeed: {},
+    uewAsyncShaders: true,
+    uewDebugPanel: false,
+    uewNetPlaceholders: false,
+    uewCacheMB: 640,
+    uewGpuMB: 2048,
+    uewSteam: {"mode":"offline"},
+    uewEpic: {"mode":"off"},
+    uewWisp: {},
+    print: t => console.log(t),
+    printErr: t => console.log(t),
+    setStatus: t => { if (t) { status.textContent = t; setLoad(97, t); } },
+    onRuntimeInitialized: () => {
+      status.textContent = "";
+      setLoad(100, "STARTING THE GAME...");
+      if (loadScreen) loadScreen.classList.add("done");
+    },
+  };
+  if (parts.length) {
+    // the parts download together and are fed in order to a streaming compile, which runs while they arrive
+    Module.instantiateWasm = (imports, done) => {
+      let got = 0;
+      const res = parts.map(u => fetch(u));
+      const body = new ReadableStream({
+        async start(ctl) {
+          for (let i = 0; i < res.length; i++) {
+            const r = await res[i];
+            if (!r.ok) throw new Error(`HTTP ${r.status} for ${parts[i]}`);
+            const rd = r.body.getReader();
+            for (;;) {
+              const { done: end, value } = await rd.read();
+              if (end) break;
+              got += value.length;
+              const mb = Math.round(got / 1048576);
+              status.textContent = `Loading code ${mb} MB`;
+              setLoad(Math.min(94, ((i + 0.5) / res.length) * 94), `LOADING CODE ${mb} MB...`);
+              ctl.enqueue(value);
+            }
+          }
+          status.textContent = "Compiling…";
+          setLoad(97, "STARTING THE GAME...");
+          ctl.close();
+        }
+      });
+      WebAssembly.instantiateStreaming(new Response(body, { headers: { "Content-Type": "application/wasm" } }), imports)
+        .then(r => done(r.instance, r.module))
+        .catch(e => { status.textContent = "Failed to load: " + e.message; });
+      return {};
+    };
+  }
+</script>
+<script>
+  // Single-file launcher: the HTML is standalone, while game files are loaded from jsDelivr.
+  (() => {
+    const gameScript = document.createElement("script");
+    gameScript.src = "https://cdn.jsdelivr.net/gh/Ale7208/Beach-Buggy-Racing-Webport/assets/game.js";
+    gameScript.crossOrigin = "anonymous";
+    gameScript.onerror = () => {
+      status.textContent = "Failed to download game.js from jsDelivr.";
+      setLoad(0, "CHECK YOUR INTERNET CONNECTION AND TRY AGAIN.");
+    };
+    document.body.appendChild(gameScript);
+  })();
+</script>
+</body>
+</html>
