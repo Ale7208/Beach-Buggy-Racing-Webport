@@ -191,6 +191,16 @@
     };
   }
 </script>
+<script>
+  // Register the asset cache. The service worker stores game files after their first download.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(error => {
+        console.warn("Asset cache unavailable:", error);
+      });
+    }, { once: true });
+  }
+</script>
 <script src="game.js"></script>
 </body>
 </html>
