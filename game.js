@@ -600,7 +600,9 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
         FS.writeFile(p, old + (old && !old.endsWith("\n") ? "\n" : "") + b + text + e);
       }
       removeRunDependency("uew-save");
+      // Persist progress regularly and when the page is leaving or becoming hidden.
       setInterval(flush, 5e3);
+      addEventListener("beforeunload", flush);
       addEventListener("pagehide", flush);
       addEventListener("visibilitychange", () => {
         if (document.visibilityState == "hidden") flush();
