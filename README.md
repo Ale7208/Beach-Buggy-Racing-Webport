@@ -4,9 +4,9 @@
 
 ## Play Online
 
-**[Play Beach Buggy Racing](https://8hrwallah.github.io/beach-buggy-web-port/)**
+**[Play Beach Buggy Racing](https://bb-racing-webport.pages.dev)**
 
-This is the online build hosted by the original webport repository. This repository is a separate mirror; it does not currently have its own hosted version.
+This is the online build hosted by this repository. The repository is maintained as a webport mirror based on the original project.
 
 ## About This Repository
 
@@ -38,7 +38,7 @@ The game starts at **1280 × 720** by default. You can change the render resolut
 Example:
 
 ```
-https://8hrwallah.github.io/beach-buggy-web-port/?res=native
+https://bb-racing-webport.pages.dev/?res=native
 ```
 
 You can also press **Ctrl + Shift + F** to toggle the FPS counter. The setting is remembered by the browser unless `?fps=1` or `?fps=0` overrides it.
@@ -76,6 +76,7 @@ An Internet connection is therefore required to load the game files. Do not assu
 | Name | Beach Buggy Racing |
 | Type | Webport |
 | Platform | Web browser |
+| Game version | Microsoft Store version |
 | Technologies | HTML5, JavaScript, WebAssembly, WebGPU |
 | Original game | Beach Buggy Racing |
 
@@ -83,6 +84,6 @@ An Internet connection is therefore required to load the game files. Do not assu
 
 * **Vector Unit:** Creator of the original Beach Buggy Racing.
 * **8hrwallah:** Publisher of the original webport repository.
-* **Ale7208:** Maintainer of this repository mirror.
+* **Ale7208:** Maintainer of this repository.
 
-Beach Buggy Racing and its related assets belong to their respective rights holders. This is an unofficial browser port and is not affiliated with, endorsed by, or supported by Vector Unit. This repository is a mirror of the original webport project; credit for the original work remains with its creator.
+Beach Buggy Racing and its related assets belong to their respective rights holders. This is an unofficial browser port and is not affiliated with, endorsed by, or supported by Vector Unit. This repository is based on the original webport project; credit for the original work remains with its creator.
