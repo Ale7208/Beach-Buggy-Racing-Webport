@@ -65,9 +65,17 @@ To get the latest files from this repository, pull the latest changes or downloa
 
 ## Offline Mode and Limitations
 
-This webport downloads game code and data from the hosting server while it runs. The repository does not currently include a documented offline mode or a service worker that guarantees offline play.
+This webport supports offline play after its required files have been downloaded and stored by your browser.
 
-An Internet connection is therefore required to load the game files. Do not assume that previously downloaded files or saved browser data are enough to run the game offline.
+- **Hosted version:** Open the game online and let it download the files it needs. The service worker caches game assets so they can be reused on later visits without an Internet connection.
+- **Single-file version:** Open [single-file.html](single-file.html) online and let the game download its files. It uses the browser's Cache Storage to save downloaded files from jsDelivr, including the game script, WASM fragments and data blocks. It does not require a separate service worker.
+- **Same browser and origin:** Cached files belong to the browser profile and website origin that stored them. They are not automatically shared with other browsers or devices.
+- **Only downloaded files are available offline:** The single-file version downloads game data on demand. Files or data blocks that have never been requested will not be available offline until they have been downloaded.
+- **Storage limits:** Offline availability depends on the browser retaining the cache. Storage quotas, low device storage, private browsing or browser cleanup may prevent caching or remove cached files.
+- **Initial setup:** An Internet connection is required for the first load. The single-file version must be served from HTTPS or localhost for its persistent browser cache to work; opening it directly as a `file://` page is not supported for reliable offline caching.
+- **Updates:** Cached files may remain from an earlier version. If an update causes problems, reconnect to the Internet and clear the site's stored data/cache before loading the latest version again.
+
+Offline play is not guaranteed if required files have not been downloaded or the browser removes its stored cache. Any game feature that needs an online service will still require an Internet connection.
 
 ## Game Information
 
